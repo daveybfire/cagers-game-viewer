@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Cagers game viewer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111;--ink:#f4f4f4;--soft:#b8b8b8;--line:#3a3a3a;--zone:#1d1d1d;--or:#f26a1b;--grey:#a9a9a9}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,Arial,sans-serif}
+header{background:#000;border-bottom:1px solid var(--line)}
+header>div,main{max-width:1240px;margin:auto;padding:10px 16px}
+header>div{display:flex;gap:14px;align-items:center}header img{height:56px;width:auto}
+h1{font:700 clamp(24px,4vw,34px)/1.05 "Barlow Condensed",Impact,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--soft)}
+main{display:grid;gap:14px 28px;padding-block:14px 40px}
+button,select{font:600 16px/1.2 Barlow,Arial,sans-serif;color:inherit;background:var(--zone);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px}
+button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.score{display:flex;justify-content:space-between;align-items:center;gap:10px;font:700 clamp(20px,3.4vw,30px)/1 "Barlow Condensed",Impact,sans-serif;background:#000;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:9px 14px}
+.score span{flex:1}.score span:last-child{text-align:right}.score b{background:#fff;color:#111;border-radius:4px;padding:5px 9px;font-size:.8em}
+.score em{font-style:normal;font-size:1.25em;margin-inline:8px}
+.film{aspect-ratio:16/9;background:#000;position:relative;border-radius:0 0 8px 8px;overflow:hidden}
+.film iframe,.film>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.note{display:grid;place-content:center;gap:10px;text-align:center;padding:20px;background:#000}.note a{color:#fff}
+.dots{display:flex;gap:5px;margin-top:12px}
+.dots section{background:var(--zone);border-radius:6px;padding-bottom:3px}
+.dots h2{margin:0}.dots h2 button{width:100%;border:0;background:none;padding:0 6px;font:600 14px/1 Barlow,Arial,sans-serif;color:var(--soft);text-align:left;white-space:nowrap}
+.dots section>div{display:flex}
+.dot{flex:1;height:56px;min-height:0;padding:0;border:0;background:none;position:relative;border-radius:4px}
+.dot::after{content:"";position:absolute;left:50%;top:30%;width:min(12px,86%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--or)}
+.dot.o::after{background:var(--grey);top:72%}
+.dot:hover,.dot.on{background:#fff3}.dot.on::after{box-shadow:0 0 0 3px #fff}
+.key{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--soft);margin:6px 0 0}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--or);margin-right:5px}.key i.o{background:var(--grey)}
+.bar{display:flex;gap:8px;margin-top:10px}.bar button{flex:1}
+#show{width:100%}
+.list h2{font:700 24px/1 "Barlow Condensed",Impact,sans-serif;margin:16px 0 6px;padding-top:9px;border-top:3px solid #fff}
+.play{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;font-weight:500;background:none;border-color:transparent;padding:6px 10px}
+.play:hover{background:var(--zone)}.play span:first-child{color:var(--soft);font-variant-numeric:tabular-nums}
+.play b{font:700 20px/1 "Barlow Condensed",Impact,sans-serif}.play.us span:nth-child(2){font-weight:600}.play.us span:nth-child(2)::before,.play.op span:nth-child(2)::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--or);margin-right:9px}
+.play.op span:nth-child(2)::before{background:var(--grey)}
+.play small{color:var(--soft);font-size:14px}.play.on{background:#333;border-color:#fff}
+@media(min-width:900px){main{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}.watch{position:sticky;top:10px}}
+@media(max-width:899px){.watch{position:sticky;top:0;background:var(--bg);z-index:2;margin-inline:-16px;padding:0 0 8px}.watch>.under{padding-inline:8px}.score,.film{border-radius:0}.dot{height:44px}.key{display:none}.dots{margin-top:8px;gap:3px}}
+@media(max-height:560px){.watch{position:static}}
+</style></head><body>
+<header><div><img src="logo-white.png" alt="Cagers"><div><h1 id="title"></h1><p id="sub"></p></div></div></header>
+<main>
+<div class="watch">
+<div class="score" aria-live="off"><span id="us"></span><b id="qtr"></b><span id="them"></span></div>
+<div class="film"><div id="player"></div><div class="note" id="note" hidden></div></div>
+<div class="under"><div class="dots" id="dots"></div>
+<p class="key"><span><i></i>Cagers basket</span><span><i class="o"></i><span id="keyopp"></span> basket</span><span>Click a dot to watch it</span></p>
+<div class="bar"><button id="prev">Previous</button><button id="again">Watch again</button><button id="next">Next</button></div></div>
+</div>
+<div class="list">
+<select id="game" aria-label="Game" hidden></select>
+<select id="show" aria-label="Which baskets"><option value="all">Every basket</option><option value="us">Cagers baskets only</option><option value="op">Opponent baskets only</option></select>
+<div id="plays"></div>
+</div>
+</main>
+<script src="games.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const G = GAMES.find(g => g.id === location.hash.slice(1)) || GAMES[0];
+const P = G.plays.map(([q, clock, us, pts, a, b, t, sure, no], i) => ({ i, q, clock, us, pts, a, b, t, sure, no, from: Math.max(0, t - (sure ? 6 : 20)) }));
+const M = G.marks, day = new Date(G.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+let yt = null, ready = false, wait = null, cur = -1, show = "all", hold = 0;
+const inView = p => show === "all" || (show === "us") === !!p.us;
+const linkAt = s => `https://www.youtube.com/watch?v=${G.yt}&t=${Math.floor(s)}s`;
+
+document.title = `Cagers ${G.team} v ${G.opp}`;
+$("title").textContent = `Cagers ${G.team} v ${G.opp}`;
+$("sub").textContent = day;
+$("keyopp").textContent = G.opp;
+$("show").options[2].text = `${G.opp} baskets only`;
+if (GAMES.length > 1) {
+  $("game").hidden = false;
+  $("game").append(...GAMES.map(g => el("option", { value: g.id, textContent: `${g.team} v ${g.opp}`, selected: g === G })));
+  $("game").onchange = () => { location.hash = $("game").value; location.reload(); };
+}
+
+function jump(s) {
+  if (ready) { yt.seekTo(s, true); yt.playVideo(); }
+  else if (!$("note").hidden) window.open(linkAt(s), "_blank", "noopener");
+  else wait = s;
+}
+function watch(p) { cur = p.i; hold = Date.now() + 1500; jump(p.from); paint(); score(p.from); }
+
+function build() {
+  $("dots").replaceChildren(); $("plays").replaceChildren();
+  for (const q of [1, 2, 3, 4]) {
+    const all = P.filter(p => p.q === q), rows = all.filter(inView);
+    const start = el("button", { textContent: "Q" + q, title: `Watch from the start of Q${q}` });
+    start.onclick = () => { cur = -1; hold = Date.now() + 1500; jump(M["q" + q]); paint(); score(M["q" + q]); };
+    const box = el("section", {}, el("h2", {}, start), el("div", {}, ...rows.map(p => {
+      const b = el("button", { className: "dot" + (p.us ? "" : " o"), title: `${say(p)}, ${p.a}-${p.b}` });
+      b.setAttribute("aria-label", b.title); b.dataset.i = p.i; b.onclick = () => watch(p); return b;
+    })));
+    box.style.flex = Math.max(3, rows.length); $("dots").append(box);
+    $("plays").append(el("h2", { textContent: "Q" + q }), ...(rows.length ? rows.map(p => {
+      const b = el("button", { className: "play " + (p.us ? "us" : "op") }, el("span", { textContent: p.clock }),
+        el("span", {}, say(p), ...(p.sure ? [] : [el("small", { textContent: " (time is a guess)" })])), el("b", { textContent: `${p.a}-${p.b}` }));
+      b.dataset.i = p.i; b.onclick = () => watch(p); return b;
+    }) : [el("p", { textContent: "No baskets." })]));
+  }
+  paint();
+}
+const say = p => p.us ? `Cagers${p.no ? " #" + p.no : ""}` : G.opp;
+const paint = () => { for (const e of document.querySelectorAll("[data-i]")) { const on = +e.dataset.i === cur; e.classList.toggle("on", on); on ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current"); } };
+
+function score(t) {
+  const seen = P.filter(p => p.t <= t).at(-1), q = [4, 3, 2, 1].find(n => t >= M["q" + n]);
+  const box = (id, n, v, flip) => $(id).replaceChildren(...(flip ? [el("em", { textContent: v }), n] : [n, el("em", { textContent: v })]));
+  box("us", "Cagers", seen ? seen.a : 0); box("them", G.opp, seen ? seen.b : 0, true);
+  $("qtr").textContent = t >= M.ft ? "FT" : q === 2 && t >= M.ht ? "HT" : q ? "Q" + q : "Q1";
+}
+function step(d) {
+  const v = P.filter(inView), p = d > 0 ? v.find(p => p.i > cur) : v.filter(p => p.i < cur).at(-1);
+  if (p) watch(p);
+}
+$("next").onclick = () => step(1); $("prev").onclick = () => step(-1);
+$("again").onclick = () => { if (P[cur]) watch(P[cur]); };
+$("show").onchange = () => { show = $("show").value; build(); };
+
+function tick() {
+  if (!ready || Date.now() < hold) return;                      // let a jump land before following the video again
+  const t = yt.getCurrentTime();
+  if (yt.getPlayerState() === -1 || yt.getPlayerState() === 5) return;
+  score(t);
+  const c = P.filter(p => p.from <= t).at(-1)?.i ?? -1;
+  if (c !== cur && !(P[cur] && t >= P[cur].from && t < P[cur].t + 1)) { cur = c; paint(); }
+}
+function trouble(text) {
+  ready = false;
+  $("note").replaceChildren(el("p", { textContent: text }), el("a", { href: linkAt(0), target: "_blank", rel: "noopener", textContent: "Watch on YouTube" }));
+  $("note").hidden = false;
+}
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player("player", { host: "https://www.youtube-nocookie.com", videoId: G.yt, width: "100%", height: "100%",
+    playerVars: { playsinline: 1, rel: 0, start: M.q1 },
+    events: { onReady: () => { ready = true; $("note").hidden = true; if (wait != null) jump(wait); setInterval(tick, 250); },
+      onError: () => trouble("The video won't play here. Click any basket to open it on YouTube at that moment.") } });
+};
+build(); score(0);
+if (location.protocol === "file:") trouble("Open this with \"Start viewer\" in the folder above. YouTube won't play from a file.");
+else { const s = el("script", { src: "https://www.youtube.com/iframe_api" }); s.onerror = () => trouble("YouTube did not load. Click any basket to open it on YouTube."); document.head.append(s); }
+</script></body></html>
