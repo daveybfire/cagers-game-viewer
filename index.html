@@ -69,7 +69,7 @@ const [wantGame, wantTeam] = decodeURIComponent(location.hash.slice(1)).split("/
 const TEAMS = ["Men", "Supreme U16", "Phenom U16", "U14", "Supreme U12", "Phenom U12", "U10"].filter(t => GAMES.some(g => g.team === t));
 const team = TEAMS.find(t => slug(t) === wantTeam) || "", LIST = GAMES.filter(g => !team || g.team === team);
 const G = LIST.find(g => g.id === wantGame) || LIST.find(g => g.plays.length) || LIST[0];
-const P = G.plays.map(([q, clock, us, pts, a, b, t, sure, no], i) => ({ i, q, clock, us, pts, a, b, t, sure, no, from: Math.max(0, t - (sure ? 6 : 20)) }));
+const P = G.plays.map(([q, clock, us, pts, a, b, t, sure, no], i) => ({ i, q, clock, us, pts, a, b, t, sure, no, from: Math.max(0, t - (G.marks.rough ? 40 : sure ? 6 : 20)) }));
 const M = G.marks, dots = P.length > 0, sum = v => v.reduce((a, b) => a + b, 0);
 const date = (g, o) => new Date(g.date + "T12:00").toLocaleDateString("en-GB", o);
 let yt = null, ready = false, wait = null, cur = -1, show = "all", hold = 0;
@@ -105,7 +105,7 @@ function plain() {                                   // no basket times: the vid
     el("p", { className: "line" }, el("span", { textContent: "Final" }), el("b", { textContent: `${sum(G.us)}-${sum(G.them)}` }))] : []), el("p", { className: "small", textContent: "This game is video only." }));
 }
 function build() {
-  $("dots").replaceChildren(); $("plays").replaceChildren();
+  $("dots").replaceChildren(); $("plays").replaceChildren(...(M.rough ? [el("p", { className: "small", textContent: "Times in this game are rough. The video starts about 40 seconds early, so give it a minute." })] : []));
   for (const q of [1, 2, 3, 4]) {
     const all = P.filter(p => p.q === q), rows = all.filter(inView);
     const start = el("button", { textContent: "Q" + q, title: `Watch from the start of Q${q}` });
@@ -117,9 +117,9 @@ function build() {
     box.style.flex = Math.max(3, rows.length); $("dots").append(box);
     $("plays").append(el("h2", { textContent: "Q" + q }), ...(rows.length ? rows.map(p => {
       const b = el("button", { className: "play " + (p.us ? "us" : "op") }, el("span", { textContent: p.clock }),
-        el("span", {}, say(p), ...(p.sure ? [] : [el("small", { textContent: " (time is a guess)" })])), el("b", { textContent: `${p.a}-${p.b}` }));
+        el("span", {}, say(p), ...(p.sure || M.rough ? [] : [el("small", { textContent: " (time is a guess)" })])), el("b", { textContent: `${p.a}-${p.b}` }));
       b.dataset.i = p.i; b.onclick = () => watch(p); return b;
-    }) : [el("p", { className: "small", textContent: P.some(p => p.q === q) ? "None." : "PlayHQ has no baskets for this quarter." })]));
+    }) : [el("p", { className: "small", textContent: P.some(p => p.q === q) ? "None." : M.cut?.includes(q) ? "This quarter isn't in the video." : "PlayHQ has no baskets for this quarter." })]));
   }
   paint();
 }
