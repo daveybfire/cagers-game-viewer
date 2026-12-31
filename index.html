@@ -11,7 +11,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,Arial,sans-serif}
 header{background:#000;border-bottom:1px solid var(--line)}
 header>div,main{max-width:1240px;margin:auto;padding:10px 16px}
-header>div{display:flex;gap:14px;align-items:center}header img{height:56px;width:auto}#game{margin-left:auto;width:340px}@media(max-width:699px){header>div{flex-wrap:wrap}header>div>div{flex:1}#game{width:100%}}
+header>div{display:flex;gap:14px;align-items:center}header img{height:56px;width:auto}header .pick{margin-left:auto;display:flex;gap:8px}#team{width:156px}#game{width:330px}@media(max-width:799px){header>div{flex-wrap:wrap}header>div>div{flex:1}header .pick{flex:none;width:100%;margin:0}.pick select{padding-inline:8px}#team{width:40%}#game{width:60%}}
 h1{font:700 clamp(24px,4vw,34px)/1.05 "Barlow Condensed",Impact,sans-serif;margin:0}
 header p{margin:2px 0 0;color:var(--soft)}
 main{display:grid;gap:14px 28px;padding-block:14px 40px}
@@ -46,7 +46,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
 @media(max-width:899px){.watch{position:sticky;top:0;background:var(--bg);z-index:2;margin-inline:-16px;padding:0 0 8px}.watch>.under{padding-inline:8px}.score,.film{border-radius:0}.dot{height:44px}.key{display:none}.dots{margin-top:8px;gap:3px}}
 @media(max-height:560px){.watch{position:static}}
 </style></head><body>
-<header><div><img src="logo-white.png" alt="Cagers"><div><h1 id="title"></h1><p id="sub"></p></div><select id="game" aria-label="Pick a game"></select></div></header>
+<header><div><img src="logo-white.png" alt="Cagers"><div><h1 id="title"></h1><p id="sub"></p></div><div class="pick"><select id="team" aria-label="Pick a team"></select><select id="game" aria-label="Pick a game"></select></div></div></header>
 <main>
 <div class="watch">
 <div class="score" aria-live="off"><span id="us"></span><b id="qtr"></b><span id="them"></span></div>
@@ -64,7 +64,11 @@ button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const G = GAMES.find(g => g.id === location.hash.slice(1)) || GAMES.find(g => g.plays.length);
+// The address holds the game and the team, such as #6ecf115e/U10, so a team's own link can be saved: #/Supreme-U16
+const [wantGame, wantTeam] = decodeURIComponent(location.hash.slice(1)).split("/"), slug = t => t.replace(/ /g, "-");
+const TEAMS = ["Men", "Supreme U16", "Phenom U16", "U14", "Supreme U12", "Phenom U12", "U10"].filter(t => GAMES.some(g => g.team === t));
+const team = TEAMS.find(t => slug(t) === wantTeam) || "", LIST = GAMES.filter(g => !team || g.team === team);
+const G = LIST.find(g => g.id === wantGame) || LIST.find(g => g.plays.length) || LIST[0];
 const P = G.plays.map(([q, clock, us, pts, a, b, t, sure, no], i) => ({ i, q, clock, us, pts, a, b, t, sure, no, from: Math.max(0, t - (sure ? 6 : 20)) }));
 const M = G.marks, dots = P.length > 0, sum = v => v.reduce((a, b) => a + b, 0);
 const date = (g, o) => new Date(g.date + "T12:00").toLocaleDateString("en-GB", o);
@@ -77,12 +81,15 @@ $("title").textContent = `Cagers ${G.team} v ${G.opp}`;
 $("sub").textContent = G.date ? date(G, { day: "numeric", month: "long", year: "numeric" }) : G.when;
 $("keyopp").textContent = G.opp;
 $("show").options[2].text = `${G.opp} baskets only`;
-const option = g => el("option", { value: g.id, selected: g === G, textContent: `${g.team} v ${g.opp}, ${g.date ? date(g, { day: "numeric", month: "short" }) : g.when}` });
+const option = g => el("option", { value: g.id, selected: g === G, textContent: `${team ? "" : g.team + " "}v ${g.opp}, ${g.date ? date(g, { day: "numeric", month: "short" }) : g.when}` });
 for (const [label, has] of [["Click to any PlayHQ basket", true], ["Video only", false]]) {
-  const group = el("optgroup", { label }, ...GAMES.filter(g => !!g.plays.length === has).map(option));
+  const group = el("optgroup", { label }, ...LIST.filter(g => !!g.plays.length === has).map(option));
   if (group.children.length) $("game").append(group);
 }
-$("game").onchange = () => { location.hash = $("game").value; };
+$("team").append(el("option", { value: "", textContent: "All teams" }), ...TEAMS.map(t => el("option", { value: t, textContent: t, selected: t === team })));
+const goTo = (id, t) => { location.hash = id + (t ? "/" + slug(t) : ""); };
+$("game").onchange = () => goTo($("game").value, team);
+$("team").onchange = () => { const t = $("team").value; goTo(!t || G.team === t ? G.id : "", t); };
 addEventListener("hashchange", () => location.reload());
 
 function jump(s) {
