@@ -11,7 +11,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,Arial,sans-serif}
 header{background:#000;border-bottom:1px solid var(--line)}
 header>div,main{max-width:1240px;margin:auto;padding:10px 16px}
-header>div{display:flex;gap:14px;align-items:center}header img{height:56px;width:auto}
+header>div{display:flex;gap:14px;align-items:center}header img{height:56px;width:auto}#game{margin-left:auto;width:340px}@media(max-width:699px){header>div{flex-wrap:wrap}header>div>div{flex:1}#game{width:100%}}
 h1{font:700 clamp(24px,4vw,34px)/1.05 "Barlow Condensed",Impact,sans-serif;margin:0}
 header p{margin:2px 0 0;color:var(--soft)}
 main{display:grid;gap:14px 28px;padding-block:14px 40px}
@@ -40,12 +40,13 @@ button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
 .play:hover{background:var(--zone)}.play span:first-child{color:var(--soft);font-variant-numeric:tabular-nums}
 .play b{font:700 20px/1 "Barlow Condensed",Impact,sans-serif}.play.us span:nth-child(2){font-weight:600}.play.us span:nth-child(2)::before,.play.op span:nth-child(2)::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--or);margin-right:9px}
 .play.op span:nth-child(2)::before{background:var(--grey)}
+.line{display:flex;justify-content:space-between;margin:0;padding:9px 10px;border-bottom:1px solid var(--line)}.line b{font:700 20px/1 "Barlow Condensed",Impact,sans-serif}.small{color:var(--soft)}
 .play small{color:var(--soft);font-size:14px}.play.on{background:#333;border-color:#fff}
 @media(min-width:900px){main{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}.watch{position:sticky;top:10px}}
 @media(max-width:899px){.watch{position:sticky;top:0;background:var(--bg);z-index:2;margin-inline:-16px;padding:0 0 8px}.watch>.under{padding-inline:8px}.score,.film{border-radius:0}.dot{height:44px}.key{display:none}.dots{margin-top:8px;gap:3px}}
 @media(max-height:560px){.watch{position:static}}
 </style></head><body>
-<header><div><img src="logo-white.png" alt="Cagers"><div><h1 id="title"></h1><p id="sub"></p></div></div></header>
+<header><div><img src="logo-white.png" alt="Cagers"><div><h1 id="title"></h1><p id="sub"></p></div><select id="game" aria-label="Pick a game"></select></div></header>
 <main>
 <div class="watch">
 <div class="score" aria-live="off"><span id="us"></span><b id="qtr"></b><span id="them"></span></div>
@@ -55,7 +56,6 @@ button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
 <div class="bar"><button id="prev">Previous</button><button id="again">Watch again</button><button id="next">Next</button></div></div>
 </div>
 <div class="list">
-<select id="game" aria-label="Game" hidden></select>
 <select id="show" aria-label="Which baskets"><option value="all">Every basket</option><option value="us">Cagers baskets only</option><option value="op">Opponent baskets only</option></select>
 <div id="plays"></div>
 </div>
@@ -64,23 +64,26 @@ button{cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:1px}
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const G = GAMES.find(g => g.id === location.hash.slice(1)) || GAMES[0];
+const G = GAMES.find(g => g.id === location.hash.slice(1)) || GAMES.find(g => g.plays.length);
 const P = G.plays.map(([q, clock, us, pts, a, b, t, sure, no], i) => ({ i, q, clock, us, pts, a, b, t, sure, no, from: Math.max(0, t - (sure ? 6 : 20)) }));
-const M = G.marks, day = new Date(G.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const M = G.marks, dots = P.length > 0, sum = v => v.reduce((a, b) => a + b, 0);
+const date = (g, o) => new Date(g.date + "T12:00").toLocaleDateString("en-GB", o);
 let yt = null, ready = false, wait = null, cur = -1, show = "all", hold = 0;
 const inView = p => show === "all" || (show === "us") === !!p.us;
 const linkAt = s => `https://www.youtube.com/watch?v=${G.yt}&t=${Math.floor(s)}s`;
 
 document.title = `Cagers ${G.team} v ${G.opp}`;
 $("title").textContent = `Cagers ${G.team} v ${G.opp}`;
-$("sub").textContent = day;
+$("sub").textContent = G.date ? date(G, { day: "numeric", month: "long", year: "numeric" }) : G.when;
 $("keyopp").textContent = G.opp;
 $("show").options[2].text = `${G.opp} baskets only`;
-if (GAMES.length > 1) {
-  $("game").hidden = false;
-  $("game").append(...GAMES.map(g => el("option", { value: g.id, textContent: `${g.team} v ${g.opp}`, selected: g === G })));
-  $("game").onchange = () => { location.hash = $("game").value; location.reload(); };
+const option = g => el("option", { value: g.id, selected: g === G, textContent: `${g.team} v ${g.opp}, ${g.date ? date(g, { day: "numeric", month: "short" }) : g.when}` });
+for (const [label, has] of [["Click to any PlayHQ basket", true], ["Video only", false]]) {
+  const group = el("optgroup", { label }, ...GAMES.filter(g => !!g.plays.length === has).map(option));
+  if (group.children.length) $("game").append(group);
 }
+$("game").onchange = () => { location.hash = $("game").value; };
+addEventListener("hashchange", () => location.reload());
 
 function jump(s) {
   if (ready) { yt.seekTo(s, true); yt.playVideo(); }
@@ -89,6 +92,11 @@ function jump(s) {
 }
 function watch(p) { cur = p.i; hold = Date.now() + 1500; jump(p.from); paint(); score(p.from); }
 
+function plain() {                                   // no basket times: the video, and the score by quarter
+  $("dots").hidden = $("show").hidden = document.querySelector(".bar").hidden = document.querySelector(".key").hidden = true;
+  $("plays").replaceChildren(...(G.us ? [el("h2", { textContent: "Score by quarter" }), ...[0, 1, 2, 3].map(i => el("p", { className: "line" }, el("span", { textContent: "Q" + (i + 1) }), el("b", { textContent: `${G.us[i]}-${G.them[i]}` }))),
+    el("p", { className: "line" }, el("span", { textContent: "Final" }), el("b", { textContent: `${sum(G.us)}-${sum(G.them)}` }))] : []), el("p", { className: "small", textContent: "This game is video only." }));
+}
 function build() {
   $("dots").replaceChildren(); $("plays").replaceChildren();
   for (const q of [1, 2, 3, 4]) {
@@ -104,7 +112,7 @@ function build() {
       const b = el("button", { className: "play " + (p.us ? "us" : "op") }, el("span", { textContent: p.clock }),
         el("span", {}, say(p), ...(p.sure ? [] : [el("small", { textContent: " (time is a guess)" })])), el("b", { textContent: `${p.a}-${p.b}` }));
       b.dataset.i = p.i; b.onclick = () => watch(p); return b;
-    }) : [el("p", { textContent: "No baskets." })]));
+    }) : [el("p", { className: "small", textContent: P.some(p => p.q === q) ? "None." : "PlayHQ has no baskets for this quarter." })]));
   }
   paint();
 }
@@ -112,10 +120,16 @@ const say = p => p.us ? `Cagers${p.no ? " #" + p.no : ""}` : G.opp;
 const paint = () => { for (const e of document.querySelectorAll("[data-i]")) { const on = +e.dataset.i === cur; e.classList.toggle("on", on); on ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current"); } };
 
 function score(t) {
-  const seen = P.filter(p => p.t <= t).at(-1), q = [4, 3, 2, 1].find(n => t >= M["q" + n]);
-  const box = (id, n, v, flip) => $(id).replaceChildren(...(flip ? [el("em", { textContent: v }), n] : [n, el("em", { textContent: v })]));
-  box("us", "Cagers", seen ? seen.a : 0); box("them", G.opp, seen ? seen.b : 0, true);
-  $("qtr").textContent = t >= M.ft ? "FT" : q === 2 && t >= M.ht ? "HT" : q ? "Q" + q : "Q1";
+  const box = (id, n, v, flip) => $(id).replaceChildren(...(v == null ? [n] : flip ? [el("em", { textContent: v }), n] : [n, el("em", { textContent: v })]));
+  const put = (a, b, q) => { box("us", "Cagers", a); box("them", G.opp, b, true); $("qtr").textContent = q; };
+  if (!dots) return G.us ? put(sum(G.us), sum(G.them), "Final") : put(null, null, "v");
+  const q = [4, 3, 2, 1].find(n => t >= M["q" + n]) || 1, seen = P.filter(p => p.q === q && p.t <= t).at(-1);
+  const upto = n => [sum(G.us.slice(0, n)), sum(G.them.slice(0, n))];
+  if (t >= M.ft) put(...upto(4), "FT");
+  else if (q === 2 && t >= M.ht) put(...upto(2), "HT");
+  else if (seen) put(seen.a, seen.b, "Q" + q);
+  else if (G.whole.includes(q)) put(...upto(q - 1), "Q" + q);
+  else put(null, null, "Q" + q);                      // PlayHQ missed baskets here, so the score is not known
 }
 function step(d) {
   const v = P.filter(inView), p = d > 0 ? v.find(p => p.i > cur) : v.filter(p => p.i < cur).at(-1);
@@ -126,7 +140,7 @@ $("again").onclick = () => { if (P[cur]) watch(P[cur]); };
 $("show").onchange = () => { show = $("show").value; build(); };
 
 function tick() {
-  if (!ready || Date.now() < hold) return;                      // let a jump land before following the video again
+  if (!dots || !ready || Date.now() < hold) return;                      // let a jump land before following the video again
   const t = yt.getCurrentTime();
   if (yt.getPlayerState() === -1 || yt.getPlayerState() === 5) return;
   score(t);
@@ -140,11 +154,11 @@ function trouble(text) {
 }
 window.onYouTubeIframeAPIReady = () => {
   yt = new YT.Player("player", { host: "https://www.youtube-nocookie.com", videoId: G.yt, width: "100%", height: "100%",
-    playerVars: { playsinline: 1, rel: 0, start: M.q1 },
+    playerVars: { playsinline: 1, rel: 0, start: dots ? M.q1 : 0 },
     events: { onReady: () => { ready = true; $("note").hidden = true; if (wait != null) jump(wait); setInterval(tick, 250); },
-      onError: () => trouble("The video won't play here. Click any basket to open it on YouTube at that moment.") } });
+      onError: () => trouble("The video won't play here.") } });
 };
-build(); score(0);
+dots ? build() : plain(); score(0);
 if (location.protocol === "file:") trouble("Open this with \"Start viewer\" in the folder above. YouTube won't play from a file.");
-else { const s = el("script", { src: "https://www.youtube.com/iframe_api" }); s.onerror = () => trouble("YouTube did not load. Click any basket to open it on YouTube."); document.head.append(s); }
+else { const s = el("script", { src: "https://www.youtube.com/iframe_api" }); s.onerror = () => trouble("YouTube did not load."); document.head.append(s); }
 </script></body></html>
